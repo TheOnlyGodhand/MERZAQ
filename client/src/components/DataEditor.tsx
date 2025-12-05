@@ -13,18 +13,21 @@ interface DataRow {
 }
 
 export function DataEditor() {
-  const [data, setData] = useState<DataRow[]>(() => generateMockData(8));
+  const [data, setData] = useState<DataRow[]>(() => generateMockData());
   const [isExporting, setIsExporting] = useState(false);
 
   const handleExport = async () => {
     setIsExporting(true);
     try {
-      // Simulate a small delay for effect
       await new Promise(resolve => setTimeout(resolve, 800));
-      exportToExcel(data, "dataflow-export");
+      
+      // Remove internal ID before exporting
+      const exportData = data.map(({ id, ...rest }) => rest);
+      
+      exportToExcel(exportData, "reclamations-export");
       toast({
         title: "Export Successful",
-        description: "Your data has been downloaded as an Excel file.",
+        description: "Reclamations data has been downloaded.",
         className: "bg-primary text-primary-foreground border-none"
       });
     } catch (error) {
@@ -39,18 +42,21 @@ export function DataEditor() {
   };
 
   const handleAddRow = () => {
-    const newId = `ID-${Math.floor(Math.random() * 10000)}`;
+    const date = new Date();
+    const dateStr = date.toISOString().split('T')[0].replace(/-/g, '');
+    const randomSuffix = Math.floor(Math.random() * 10);
+    const newRef = `Ref-${dateStr}-${randomSuffix}`;
+    
     const newRow = {
-      id: newId,
-      name: "New Entry",
-      department: "-",
-      role: "-",
-      status: "Pending",
-      salary: 0,
-      lastActive: new Date().toISOString().split('T')[0]
+      id: newRef,
+      ref: newRef,
+      matricule: 0,
+      processus: "Nouveau",
+      detailsReclamation: "-",
+      dateReclamation: new Date().toLocaleDateString()
     };
-    setData([...data, newRow]);
-    toast({ description: "New row added." });
+    setData([newRow, ...data]);
+    toast({ description: "New reclamation added." });
   };
 
   const handleClear = () => {
@@ -61,8 +67,8 @@ export function DataEditor() {
   };
 
   const handleRegenerate = () => {
-    setData(generateMockData(8));
-    toast({ description: "Data regenerated." });
+    setData(generateMockData());
+    toast({ description: "Data reset to original source." });
   };
 
   const handleCellEdit = (id: string, field: string, value: string) => {
@@ -75,27 +81,35 @@ export function DataEditor() {
     setData(prev => prev.filter(row => row.id !== id));
   };
 
-  // Dynamic columns based on first row keys (excluding id if desired, but keeping it for now)
-  const columns = data.length > 0 ? Object.keys(data[0]).filter(k => k !== 'id') : ['name', 'department', 'role', 'status', 'salary', 'lastActive'];
+  // Define specific column order for this dataset
+  const columns = [
+    { key: 'ref', label: 'Ref', width: 'w-32' },
+    { key: 'matricule', label: 'Matricule', width: 'w-24' },
+    { key: 'processus', label: 'Processus', width: 'w-40' },
+    { key: 'detailsReclamation', label: 'Détails Réclamation', width: 'w-auto min-w-[300px]' },
+    { key: 'dateReclamation', label: 'Date', width: 'w-32' }
+  ];
 
   return (
-    <div className="w-full max-w-6xl mx-auto p-6 -mt-12 relative z-20">
+    <div className="w-full max-w-[90rem] mx-auto p-6 -mt-12 relative z-20">
       <motion.div 
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.2 }}
-        className="bg-card rounded-xl shadow-xl border border-border/50 overflow-hidden"
+        className="bg-card rounded-xl shadow-xl border border-border/50 overflow-hidden flex flex-col h-[80vh]"
       >
         {/* Toolbar */}
-        <div className="p-4 border-b border-border/50 bg-muted/30 flex flex-wrap items-center justify-between gap-4">
+        <div className="p-4 border-b border-border/50 bg-muted/30 flex flex-wrap items-center justify-between gap-4 shrink-0">
           <div className="flex items-center gap-2">
             <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
               <FileSpreadsheet className="w-5 h-5" />
             </div>
-            <h2 className="font-display font-semibold text-lg">Data Workspace</h2>
-            <span className="px-2 py-0.5 rounded-full bg-muted text-muted-foreground text-xs font-mono">
-              {data.length} rows
-            </span>
+            <div>
+              <h2 className="font-display font-semibold text-lg leading-none">Gestion des Réclamations</h2>
+              <span className="text-muted-foreground text-xs">
+                {data.length} enregistrements
+              </span>
+            </div>
           </div>
           
           <div className="flex items-center gap-2">
@@ -109,7 +123,7 @@ export function DataEditor() {
             </Button>
             <Button variant="secondary" size="sm" onClick={handleAddRow} className="h-9">
               <Plus className="w-4 h-4 mr-2" />
-              Add Row
+              Nouveau
             </Button>
             <Button 
               onClick={handleExport} 
@@ -127,22 +141,22 @@ export function DataEditor() {
         </div>
 
         {/* Table Area */}
-        <div className="overflow-x-auto min-h-[400px] max-h-[600px]">
+        <div className="flex-1 overflow-auto relative">
           {data.length === 0 ? (
-            <div className="h-64 flex flex-col items-center justify-center text-muted-foreground">
+            <div className="h-full flex flex-col items-center justify-center text-muted-foreground">
               <FileSpreadsheet className="w-12 h-12 mb-4 opacity-20" />
-              <p>No data available. Add a row or reset to start.</p>
+              <p>Aucune donnée disponible.</p>
             </div>
           ) : (
-            <table className="w-full text-sm text-left">
-              <thead className="text-xs text-muted-foreground uppercase bg-muted/50 sticky top-0 z-10 backdrop-blur-sm">
+            <table className="w-full text-sm text-left border-collapse">
+              <thead className="text-xs text-muted-foreground uppercase bg-muted/50 sticky top-0 z-10 backdrop-blur-sm shadow-sm">
                 <tr>
                   {columns.map(col => (
-                    <th key={col} className="px-6 py-3 font-semibold tracking-wider border-b border-border/50">
-                      {col}
+                    <th key={col.key} className={`px-6 py-3 font-semibold tracking-wider border-b border-border/50 ${col.width}`}>
+                      {col.label}
                     </th>
                   ))}
-                  <th className="px-6 py-3 text-right border-b border-border/50">Actions</th>
+                  <th className="px-6 py-3 text-right border-b border-border/50 w-16">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/40">
@@ -156,20 +170,31 @@ export function DataEditor() {
                       className="group bg-card hover:bg-muted/30 transition-colors"
                     >
                       {columns.map(col => (
-                        <td key={`${row.id}-${col}`} className="px-6 py-3">
-                          <input
-                            value={row[col]}
-                            onChange={(e) => handleCellEdit(row.id, col, e.target.value)}
-                            className="bg-transparent w-full border-none p-0 focus:ring-0 focus:outline-none text-foreground/90 placeholder:text-muted-foreground/50"
-                            placeholder="Empty"
-                          />
+                        <td key={`${row.id}-${col.key}`} className="px-6 py-3 align-top">
+                          {col.key === 'detailsReclamation' ? (
+                            <textarea
+                              value={row[col.key]}
+                              onChange={(e) => handleCellEdit(row.id, col.key, e.target.value)}
+                              className="bg-transparent w-full border-none p-0 focus:ring-0 focus:outline-none text-foreground/90 placeholder:text-muted-foreground/50 resize-none min-h-[2.5rem] overflow-hidden"
+                              style={{ height: 'auto', minHeight: '40px' }}
+                              rows={Math.max(2, (row[col.key] || '').split('\n').length)}
+                            />
+                          ) : (
+                            <input
+                              value={row[col.key]}
+                              onChange={(e) => handleCellEdit(row.id, col.key, e.target.value)}
+                              className={`bg-transparent w-full border-none p-0 focus:ring-0 focus:outline-none text-foreground/90 placeholder:text-muted-foreground/50 ${
+                                col.key === 'matricule' ? 'font-mono text-primary font-medium' : ''
+                              }`}
+                            />
+                          )}
                         </td>
                       ))}
-                      <td className="px-6 py-3 text-right opacity-0 group-hover:opacity-100 transition-opacity">
+                      <td className="px-6 py-3 text-right align-top">
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                          className="h-8 w-8 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
                           onClick={() => handleDeleteRow(row.id)}
                         >
                           <Trash2 className="w-4 h-4" />

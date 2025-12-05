@@ -19,13 +19,13 @@ export function Header() {
           transition={{ duration: 0.6 }}
         >
           <span className="inline-block px-3 py-1 mb-3 text-xs font-medium tracking-wider text-primary-foreground bg-primary/90 rounded-full uppercase">
-            Beta v1.0
+            Gestion RH
           </span>
           <h1 className="text-4xl md:text-5xl font-bold text-white font-display tracking-tight">
-            Data<span className="text-primary">Flow</span>
+            Portal <span className="text-primary">Réclamations</span>
           </h1>
           <p className="mt-2 text-slate-200 text-lg max-w-md font-light">
-            Transform raw data into actionable insights. Edit, manage, and export to Excel in seconds.
+            Interface de traitement et de correction des données agents.
           </p>
         </motion.div>
       </div>
