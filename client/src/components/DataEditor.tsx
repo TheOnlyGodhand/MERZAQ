@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { FileSpreadsheet, Plus, Trash2, Save, Download, RefreshCw } from "lucide-react";
+import { FileSpreadsheet, Download, RefreshCw, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { exportToExcel, generateMockData } from "@/lib/excel";
@@ -13,8 +13,9 @@ interface DataRow {
 }
 
 export function DataEditor() {
-  const [data, setData] = useState<DataRow[]>(() => generateMockData());
+  const [data] = useState<DataRow[]>(() => generateMockData());
   const [isExporting, setIsExporting] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
 
   const handleExport = async () => {
     setIsExporting(true);
@@ -41,45 +42,12 @@ export function DataEditor() {
     }
   };
 
-  const handleAddRow = () => {
-    const date = new Date();
-    const dateStr = date.toISOString().split('T')[0].replace(/-/g, '');
-    const randomSuffix = Math.floor(Math.random() * 10);
-    const newRef = `Ref-${dateStr}-${randomSuffix}`;
-    
-    const newRow = {
-      id: newRef,
-      ref: newRef,
-      matricule: 0,
-      processus: "Nouveau",
-      detailsReclamation: "-",
-      dateReclamation: new Date().toLocaleDateString()
-    };
-    setData([newRow, ...data]);
-    toast({ description: "New reclamation added." });
-  };
-
-  const handleClear = () => {
-    if (confirm("Are you sure you want to clear all data?")) {
-      setData([]);
-      toast({ description: "Data cleared." });
-    }
-  };
-
-  const handleRegenerate = () => {
-    setData(generateMockData());
-    toast({ description: "Data reset to original source." });
-  };
-
-  const handleCellEdit = (id: string, field: string, value: string) => {
-    setData(prev => prev.map(row => 
-      row.id === id ? { ...row, [field]: value } : row
-    ));
-  };
-
-  const handleDeleteRow = (id: string) => {
-    setData(prev => prev.filter(row => row.id !== id));
-  };
+  // Filter data based on search term
+  const filteredData = data.filter(row => 
+    Object.values(row).some(val => 
+      String(val).toLowerCase().includes(searchTerm.toLowerCase())
+    )
+  );
 
   // Define specific column order for this dataset
   const columns = [
@@ -107,28 +75,25 @@ export function DataEditor() {
             <div>
               <h2 className="font-display font-semibold text-lg leading-none">Gestion des Réclamations</h2>
               <span className="text-muted-foreground text-xs">
-                {data.length} enregistrements
+                {filteredData.length} enregistrements
               </span>
             </div>
           </div>
           
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={handleRegenerate} className="h-9">
-              <RefreshCw className="w-4 h-4 mr-2" />
-              Reset
-            </Button>
-            <Button variant="outline" size="sm" onClick={handleClear} className="h-9 hover:bg-destructive/10 hover:text-destructive hover:border-destructive/30">
-              <Trash2 className="w-4 h-4 mr-2" />
-              Clear
-            </Button>
-            <Button variant="secondary" size="sm" onClick={handleAddRow} className="h-9">
-              <Plus className="w-4 h-4 mr-2" />
-              Nouveau
-            </Button>
+          <div className="flex items-center gap-2 flex-1 justify-end">
+            <div className="relative w-64">
+              <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Rechercher..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-8 h-9 bg-background"
+              />
+            </div>
             <Button 
               onClick={handleExport} 
               disabled={isExporting || data.length === 0}
-              className="h-9 bg-primary hover:bg-primary/90 text-primary-foreground shadow-md hover:shadow-lg transition-all"
+              className="h-9 bg-primary hover:bg-primary/90 text-primary-foreground shadow-md hover:shadow-lg transition-all ml-2"
             >
               {isExporting ? (
                 <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
@@ -142,10 +107,10 @@ export function DataEditor() {
 
         {/* Table Area */}
         <div className="flex-1 overflow-auto relative">
-          {data.length === 0 ? (
+          {filteredData.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-muted-foreground">
               <FileSpreadsheet className="w-12 h-12 mb-4 opacity-20" />
-              <p>Aucune donnée disponible.</p>
+              <p>Aucune donnée trouvée.</p>
             </div>
           ) : (
             <table className="w-full text-sm text-left border-collapse">
@@ -156,50 +121,30 @@ export function DataEditor() {
                       {col.label}
                     </th>
                   ))}
-                  <th className="px-6 py-3 text-right border-b border-border/50 w-16">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/40">
                 <AnimatePresence mode="popLayout">
-                  {data.map((row) => (
+                  {filteredData.map((row) => (
                     <motion.tr 
                       key={row.id}
                       initial={{ opacity: 0, x: -20 }}
                       animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: 20, backgroundColor: "rgba(239, 68, 68, 0.1)" }}
                       className="group bg-card hover:bg-muted/30 transition-colors"
                     >
                       {columns.map(col => (
                         <td key={`${row.id}-${col.key}`} className="px-6 py-3 align-top">
-                          {col.key === 'detailsReclamation' ? (
-                            <textarea
-                              value={row[col.key]}
-                              onChange={(e) => handleCellEdit(row.id, col.key, e.target.value)}
-                              className="bg-transparent w-full border-none p-0 focus:ring-0 focus:outline-none text-foreground/90 placeholder:text-muted-foreground/50 resize-none min-h-[2.5rem] overflow-hidden"
-                              style={{ height: 'auto', minHeight: '40px' }}
-                              rows={Math.max(2, (row[col.key] || '').split('\n').length)}
-                            />
-                          ) : (
-                            <input
-                              value={row[col.key]}
-                              onChange={(e) => handleCellEdit(row.id, col.key, e.target.value)}
-                              className={`bg-transparent w-full border-none p-0 focus:ring-0 focus:outline-none text-foreground/90 placeholder:text-muted-foreground/50 ${
-                                col.key === 'matricule' ? 'font-mono text-primary font-medium' : ''
-                              }`}
-                            />
-                          )}
+                          <div className={`py-1 ${col.key === 'matricule' ? 'font-mono text-primary font-medium' : ''}`}>
+                            {col.key === 'detailsReclamation' ? (
+                              <p className="whitespace-pre-wrap leading-relaxed text-foreground/90">
+                                {row[col.key]}
+                              </p>
+                            ) : (
+                              row[col.key]
+                            )}
+                          </div>
                         </td>
                       ))}
-                      <td className="px-6 py-3 text-right align-top">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
-                          onClick={() => handleDeleteRow(row.id)}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                      </td>
                     </motion.tr>
                   ))}
                 </AnimatePresence>
